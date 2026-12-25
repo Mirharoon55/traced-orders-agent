@@ -35,6 +35,7 @@ class Result:
     output_tokens: int = 0
     seconds: float = 0
     steps: int = 0
+    cut_off: int = 0
     messages: list[dict] = field(default_factory=list)
 
 
@@ -60,10 +61,16 @@ class Agent:
         with tracing.agent(conversation, self.setup.model) as span:
             for _ in range(self.setup.max_steps):
                 try:
-                    reply = await self._chat(conversation, messages, result)
+                    reply, cut_off = await self._chat(conversation, messages, result)
                 except httpx.HTTPError as error:  # Sentry marks the chat span itself as failed
                     problem = f", the last one failed: {type(error).__name__}"
                     break
+                if cut_off:  # half a thought is no use to the next call: ask the same thing once more, then give up
+                    result.cut_off += 1
+                    if result.cut_off > 1:
+                        problem = ", two of them hit the output limit"
+                        break
+                    continue
                 messages.append(reply)
                 if not reply.get("tool_calls"):
                     result.answer = reply.get("content", "").strip()
@@ -75,7 +82,7 @@ class Agent:
         result.seconds = time.perf_counter() - started
         return result
 
-    async def _chat(self, conversation: str, messages: list[dict], result: Result) -> dict:
+    async def _chat(self, conversation: str, messages: list[dict], result: Result) -> tuple[dict, bool]:
         s = self.setup
         with tracing.chat(conversation, s.model, messages, self.tools, s.options) as span:
             response = await self.http.post(f"{OLLAMA}/api/chat", json={
@@ -86,10 +93,13 @@ class Agent:
             for call in reply["message"].get("tool_calls") or []:
                 call.setdefault("id", uuid.uuid4().hex[:8])
             tracing.chat_result(span, reply)
+            cut_off = reply.get("done_reason") == "length"
+            if cut_off:
+                tracing.failed(span, "output_limit", f"Stopped after {reply.get('eval_count', 0)} output tokens")
         result.steps += 1
         result.input_tokens += reply.get("prompt_eval_count", 0)
         result.output_tokens += reply.get("eval_count", 0)
-        return reply["message"]
+        return reply["message"], cut_off
 
     async def _call(self, conversation: str, call: dict, result: Result) -> dict:
         name, arguments = call["function"]["name"], call["function"]["arguments"]

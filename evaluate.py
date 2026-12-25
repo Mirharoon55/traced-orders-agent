@@ -72,11 +72,11 @@ async def main() -> None:
                 r = await agent.ask(question, conversation=f"{setup.name}-q{number:02}-{int(time.time())}")
                 passed = check(r.answer, must, must_not)
                 span.set_attribute("eval.passed", passed)
-            rows.append({"question": number, "passed": passed, "seconds": round(r.seconds, 1), "steps": r.steps, "tools": r.tools,
+            rows.append({"question": number, "passed": passed, "seconds": round(r.seconds, 1), "steps": r.steps, "cut_off": r.cut_off, "tools": r.tools,
                          "input_tokens": r.input_tokens, "output_tokens": r.output_tokens, "text": question, "answer": r.answer})
-            if not only:
-                with part.open("a", encoding="utf-8") as file:
-                    file.write(json.dumps(rows[-1], ensure_ascii=False) + "\n")
+            # Single questions are extra runs of the same setup. They are kept apart from the full run.
+            with (part if not only else part.with_name("extra_runs.jsonl")).open("a", encoding="utf-8") as file:
+                file.write(json.dumps({"setup": setup.name, **rows[-1]} if only else rows[-1], ensure_ascii=False) + "\n")
             print(f"{number:2} {'PASS' if passed else 'FAIL'} {r.seconds:6.1f}s  in {r.input_tokens:6}  out {r.output_tokens:5}  "
                   f"steps {r.steps}  {', '.join(r.tools)}\n     {r.answer[:260]!r}", flush=True)
     sentry_sdk.flush(20)

@@ -107,6 +107,17 @@ def test_a_failed_model_call_ends_the_question_not_the_program(shop, spans):
     assert "HTTPStatusError" in spans()[0]["sentry.status.message"]
 
 
+def test_a_call_that_hits_the_output_limit_is_an_error_and_is_asked_once_more(shop, spans):
+    endless = {**say(""), "done_reason": "length", "eval_count": 3000}
+    result, requests = run(shop, [say("", ("sales", OCTOBER)), endless, say("Done.")])
+    assert result.answer == "Done." and result.cut_off == 1
+    assert requests[1]["messages"] == requests[2]["messages"]  # the half answer is not in the second try
+    assert [s.get("error.type") for s in spans() if s["name"].startswith("chat")] == [None, "output_limit", None]
+
+    result, requests = run(shop, [endless])
+    assert result.answer == "" and len(requests) == 2
+
+
 @pytest.mark.parametrize("setting, arrives", [("on", True), ("off", False)])
 def test_sentry_text_off_keeps_every_text_on_this_computer(shop, monkeypatch, setting, arrives):
     sent, init = [], sentry_sdk.init

@@ -25,4 +25,8 @@ CALCULATOR = replace(CLEAR_MORE, name="4-calculator", calculator=True,
 # Most output tokens are thinking. Does it work without?
 NO_THINKING = replace(CALCULATOR, name="5-no-thinking", think=False)
 
-SETUPS = {s.name: s for s in (FIRST, ON_CARD, CLEAR_MORE, CALCULATOR, NO_THINKING)}
+# In question 7 one model call did not finish in ten minutes: no answer. The average call needs about 900 output tokens.
+# With a limit the runaway call is an error span after about five minutes at most, and the agent asks once more.
+LIMIT = replace(CALCULATOR, name="6-limit", options={"num_predict": 3000})
+
+SETUPS = {s.name: s for s in (FIRST, ON_CARD, CLEAR_MORE, CALCULATOR, NO_THINKING, LIMIT)}
