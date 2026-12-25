@@ -1,0 +1,51 @@
+# traced-orders-agent
+
+A small agent that answers a shop owner's questions about orders. It runs on your own computer with an open model, and every step it takes can be read in [Sentry](https://sentry.io).
+
+- **Model:** Qwen3 4B through [Ollama](https://ollama.com). No paid API.
+- **Tools:** the five read-only tools of [orders-mcp-server](https://github.com/Mirharoon55/orders-mcp-server).
+- **Traces:** the Sentry Python SDK, with spans written by hand in [`tracing.py`](tracing.py), because this project calls Ollama and MCP directly.
+
+## What one question looks like in Sentry
+
+```
+question 1                      right or wrong, checked with SQL
+└─ invoke_agent orders-agent    the whole answer
+   ├─ chat qwen3:4b             tokens in and out, thinking, why it stopped
+   ├─ execute_tool sales        arguments and result
+   └─ chat qwen3:4b
+```
+
+- A tool that fails, a model call that fails, and an agent that stops without an answer are all marked as errors.
+- The name of the setup is the Sentry release, so two setups can be compared.
+- `eval.passed` on the top span says whether the answer was right. A fast wrong answer looks fine in every other number.
+
+## Run it
+
+You need Python 3.11 or newer, Ollama, and orders-mcp-server in the folder next to this one.
+
+```
+ollama pull qwen3:4b
+git clone https://github.com/Mirharoon55/orders-mcp-server
+git clone https://github.com/Mirharoon55/traced-orders-agent
+cd traced-orders-agent
+python -m venv .venv
+.venv/Scripts/python -m pip install -r requirements.txt     # Linux and Mac: .venv/bin/python
+```
+
+Put the DSN of your Sentry project in `SENTRY_DSN`. Without it the agent works and sends nothing.
+
+| Command | What it does |
+|---|---|
+| `python evaluate.py 1-first` | asks the 14 test questions and checks each answer with SQL |
+| `python evaluate.py 1-first 3 7` | only questions 3 and 7 |
+| `python converse.py 1-first` | one conversation of three questions |
+| `python -m pytest` | the tests |
+
+The setups are in [`setups.py`](setups.py): prompt, model, thinking on or off, and the options for Ollama.
+
+## Before you use this with real customers
+
+The questions, the answers and the tool results are sent to Sentry. That is fine here, because the shop is made up. For real data, set `SENTRY_TEXT=off`: the texts stay on your computer, and tokens, times and errors still arrive. A test checks this.
+
+Sentry's own setting (`data_collection`) is not enough here. It covers Sentry's integrations, not spans that you write by hand.

@@ -9,12 +9,14 @@ import httpx
 import pytest
 import sentry_sdk
 from mcp import Client, StdioServerParameters
+from sentry_sdk.transport import Transport
 
 ROOT = Path(__file__).resolve().parent.parent
 SERVER = ROOT.parent / "orders-mcp-server"
 sys.path[:0] = [str(ROOT), str(SERVER)]
 
 import seed  # from orders-mcp-server
+import tracing
 from agent import Agent, Setup
 
 
@@ -102,3 +104,25 @@ def test_a_failed_model_call_ends_the_question_not_the_program(shop, spans):
     result, _ = run(shop, [say("", ("sales", OCTOBER)), None])
     assert result.answer == "" and result.steps == 1
     assert "HTTPStatusError" in spans()[0]["sentry.status.message"]
+
+
+@pytest.mark.parametrize("setting, arrives", [("on", True), ("off", False)])
+def test_sentry_text_off_keeps_every_text_on_this_computer(shop, monkeypatch, setting, arrives):
+    sent, init = [], sentry_sdk.init
+
+    class Collect(Transport):
+        def capture_envelope(self, envelope):
+            sent.append(envelope.serialize())
+
+    monkeypatch.setenv("SENTRY_DSN", "https://key@localhost/1")
+    monkeypatch.setenv("SENTRY_TEXT", setting)
+    monkeypatch.setattr(sentry_sdk, "init", lambda **k: init(**k, transport=Collect))
+    tracing.start("test")
+    bad = {"group_by": "BADGROUP"}
+    run(shop, [say("", ("sales", OCTOBER)), say("", ("sales", bad)), say("MODELANSWER")], Setup("test", "SHOPPROMPT"))
+    sentry_sdk.flush(5)
+    init()
+    everything = b"".join(sent)
+    assert b"invoke_agent" in everything and b"gen_ai.usage.input_tokens" in everything and b"tool_error" in everything
+    for text in (b"How much in October?", b"SHOPPROMPT", b"MODELANSWER", b"2026-10-31", b"revenue_eur", b"BADGROUP"):
+        assert (text in everything) is arrives, text

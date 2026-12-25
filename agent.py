@@ -100,5 +100,5 @@ class Agent:
             except Exception as error:  # the model may ask for a tool that does not exist
                 text = f"{type(error).__name__}: {error}"
                 tracing.failed(span, type(error).__name__, text)
-            span.set_attribute("gen_ai.tool.call.result", text)
+            tracing.put(span, "gen_ai.tool.call.result", text)
         return {"role": "tool", "tool_name": name, "tool_call_id": call["id"], "content": text}

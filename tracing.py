@@ -13,6 +13,18 @@ import sentry_sdk
 
 AGENT = "orders-agent"
 PROVIDER = "ollama"
+# What people and the shop wrote. SENTRY_TEXT=off keeps all of it out of Sentry; tokens, times and errors still go there.
+TEXT = {"gen_ai.system_instructions", "gen_ai.input.messages", "gen_ai.output.messages",
+        "gen_ai.tool.call.arguments", "gen_ai.tool.call.result", "sentry.status.message"}
+
+
+def send_text() -> bool:
+    return os.environ.get("SENTRY_TEXT", "on") != "off"
+
+
+def put(span, key: str, value) -> None:
+    if key not in TEXT or send_text():
+        span.set_attribute(key, value)
 
 
 def start(release: str) -> None:
@@ -24,8 +36,8 @@ def start(release: str) -> None:
         dsn=dsn or None,
         release=f"{AGENT}@{release}",
         traces_sample_rate=1.0,
-        # The shop is made up, so questions and answers may be stored. With real customers, think first.
-        data_collection={"gen_ai": {"inputs": True, "outputs": True}},
+        # This covers Sentry's own integrations. The spans below are written by hand, so put() has to do it for them.
+        data_collection={"gen_ai": {"inputs": send_text(), "outputs": send_text()}},
     )
 
 
@@ -38,9 +50,10 @@ def _span(operation: str, name: str, conversation: str, **attributes):
             "gen_ai.operation.name": operation,
             "gen_ai.agent.name": AGENT,
             "gen_ai.conversation.id": conversation,
-            **{f"gen_ai.{key}": value for key, value in attributes.items()},
         },
     ) as span:
+        for key, value in attributes.items():
+            put(span, f"gen_ai.{key}", value)
         yield span
 
 
@@ -72,7 +85,7 @@ def tool(conversation: str, name: str, description: str, arguments: dict):
 def chat_result(span, reply: dict) -> None:
     prompt, output = reply.get("prompt_eval_count", 0), reply.get("eval_count", 0)
     span.set_attribute("gen_ai.response.model", reply["model"])
-    span.set_attribute("gen_ai.output.messages", json.dumps([_message(reply["message"])]))
+    put(span, "gen_ai.output.messages", json.dumps([_message(reply["message"])]))
     span.set_attribute("gen_ai.response.finish_reasons", json.dumps([reply.get("done_reason", "stop")]))
     span.set_attribute("gen_ai.usage.input_tokens", prompt)
     span.set_attribute("gen_ai.usage.output_tokens", output)
@@ -84,7 +97,7 @@ def chat_result(span, reply: dict) -> None:
 def failed(span, kind: str, message: str) -> None:
     span.status = "error"
     span.set_attribute("error.type", kind)
-    span.set_attribute("sentry.status.message", message[:300])
+    put(span, "sentry.status.message", message[:300])
 
 
 def _message(message: dict) -> dict:
