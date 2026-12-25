@@ -9,6 +9,7 @@ import httpx
 from mcp import Client
 
 import tracing
+from calculator import TOOL as CALCULATOR, calculate
 
 OLLAMA = os.environ.get("OLLAMA_URL", "http://localhost:11434")
 
@@ -23,6 +24,7 @@ class Setup:
     think: bool = True
     options: dict = field(default_factory=dict)
     max_steps: int = 8
+    calculator: bool = False
 
 
 @dataclass
@@ -46,6 +48,8 @@ class Agent:
         for t in (await self.mcp.list_tools()).tools:
             self.tools.append({"type": "function", "function": {
                 "name": t.name, "description": t.description or "", "parameters": t.input_schema}})
+        if self.setup.calculator:
+            self.tools.append(CALCULATOR)
 
     async def ask(self, question: str, history: list[dict] | None = None, conversation: str | None = None) -> Result:
         conversation = conversation or uuid.uuid4().hex[:12]
@@ -93,10 +97,13 @@ class Agent:
         result.tools.append(name)
         with tracing.tool(conversation, name, description, arguments) as span:
             try:
-                answer = await self.mcp.call_tool(name, arguments)
-                text = "\n".join(c.text for c in answer.content if c.type == "text")
-                if answer.is_error:
-                    tracing.failed(span, "tool_error", text)
+                if name == "calculate" and self.setup.calculator:
+                    text = calculate(**arguments)
+                else:
+                    answer = await self.mcp.call_tool(name, arguments)
+                    text = "\n".join(c.text for c in answer.content if c.type == "text")
+                    if answer.is_error:
+                        tracing.failed(span, "tool_error", text)
             except Exception as error:  # the model may ask for a tool that does not exist
                 text = f"{type(error).__name__}: {error}"
                 tracing.failed(span, type(error).__name__, text)

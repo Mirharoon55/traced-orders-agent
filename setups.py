@@ -1,4 +1,6 @@
-"""The setups that were measured, oldest first."""
+"""The setups that were measured, oldest first. Each one changes one thing compared with the one before."""
+
+from dataclasses import replace
 
 from agent import Setup
 
@@ -7,4 +9,19 @@ FIRST = Setup(
     prompt="You answer questions about the orders of a shop. Use the tools to look things up. Today is 1 December 2026.",
 )
 
-SETUPS = {s.name: s for s in (FIRST,)}
+# The traces show that nearly all the time goes to the model. By default Ollama put only a part of it on the 4 GB graphics card.
+ON_CARD = replace(FIRST, name="2-on-the-card", options={"num_gpu": 99})
+
+# Correct answers came with a wrong warning, because the model read "more": true as "there are better rows".
+CLEAR_MORE = replace(ON_CARD, name="3-clear-more", prompt=FIRST.prompt + (
+    ' In a tool result, "more": true only means that the list was cut at its limit. The rows you got are right and in the right'
+    " order, so do not mention it when they answer the question."))
+
+# Question 6 failed by one cent: right numbers from the tool, wrong division by the model.
+CALCULATOR = replace(CLEAR_MORE, name="4-calculator", calculator=True,
+                     prompt=CLEAR_MORE.prompt + " Do every calculation with the calculate tool.")
+
+# Most output tokens are thinking. Does it work without?
+NO_THINKING = replace(CALCULATOR, name="5-no-thinking", think=False)
+
+SETUPS = {s.name: s for s in (FIRST, ON_CARD, CLEAR_MORE, CALCULATOR, NO_THINKING)}

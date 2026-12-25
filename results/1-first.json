@@ -1,0 +1,190 @@
+{
+ "setup": "1-first",
+ "model": "qwen3:4b",
+ "total": {
+  "seconds": 1934.4,
+  "input_tokens": 33817,
+  "output_tokens": 22351,
+  "steps": 26
+ },
+ "rows": [
+  {
+   "question": 1,
+   "passed": true,
+   "seconds": 162.9,
+   "steps": 2,
+   "tools": [
+    "sales"
+   ],
+   "input_tokens": 2235,
+   "output_tokens": 1488,
+   "text": "What was our revenue in October 2026?",
+   "answer": "The revenue for October 2026 was €482,582.31."
+  },
+  {
+   "question": 2,
+   "passed": true,
+   "seconds": 92.7,
+   "steps": 2,
+   "tools": [
+    "sales"
+   ],
+   "input_tokens": 2300,
+   "output_tokens": 1016,
+   "text": "Which category had the highest revenue in the third quarter of 2026, and how much was it?",
+   "answer": "The category with the highest revenue in the third quarter of 2026 (July–September 2026) was **Kitchen** with a total revenue of **€419,609.73**."
+  },
+  {
+   "question": 3,
+   "passed": true,
+   "seconds": 241.3,
+   "steps": 2,
+   "tools": [
+    "sales"
+   ],
+   "input_tokens": 2364,
+   "output_tokens": 2309,
+   "text": "What are our top 3 products by revenue in 2026 so far? Today is 1 December 2026.",
+   "answer": "The top 3 products by revenue in 2026 so far (up to 1 December 2026) are:  \n1. **Desk** (€429,781.11)  \n2. **Pan** (€429,480.06)  \n3. **Spade** (€418,196.86)  \n\n⚠️ *Note: The result shows `more=true`, meaning there are additional products with higher revenue beyond these top 3 that were not included in the query (due to the limit of 3 results).*"
+  },
+  {
+   "question": 4,
+   "passed": true,
+   "seconds": 261.5,
+   "steps": 2,
+   "tools": [
+    "sales",
+    "sales"
+   ],
+   "input_tokens": 3569,
+   "output_tokens": 2551,
+   "text": "Compare the revenue of November 2026 with November 2025. Give me both amounts.",
+   "answer": "November 2025 revenue: **484,783.29 EUR**  \nNovember 2026 revenue: **466,922.21 EUR**  \n\n*Note: November 2026 revenue is approximately 17,861.08 EUR less than November 2025.*"
+  },
+  {
+   "question": 5,
+   "passed": true,
+   "seconds": 163.6,
+   "steps": 2,
+   "tools": [
+    "sales"
+   ],
+   "input_tokens": 2724,
+   "output_tokens": 1767,
+   "text": "From which country did we get the most paid or shipped orders in 2025, and how many?",
+   "answer": "The country with the most paid or shipped orders in 2025 is **Germany** with **1,338 orders**. \n\n*(Note: The response indicates \"more\":true, meaning additional countries exist in the dataset, but Germany is the top result for this query.)*"
+  },
+  {
+   "question": 6,
+   "passed": false,
+   "seconds": 234.7,
+   "steps": 2,
+   "tools": [
+    "sales"
+   ],
+   "input_tokens": 3465,
+   "output_tokens": 2841,
+   "text": "What was the average value of a paid or shipped order in October 2026?",
+   "answer": "The average value of a paid or shipped order in October 2026 was **€614.76**. This was calculated by dividing the total revenue (€482,582.31) by the number of orders (785) from the sales data for October 2026."
+  },
+  {
+   "question": 7,
+   "passed": true,
+   "seconds": 187.1,
+   "steps": 2,
+   "tools": [
+    "waiting_orders"
+   ],
+   "input_tokens": 4026,
+   "output_tokens": 2155,
+   "text": "Today is 1 December 2026. How many orders have been paid but not shipped for at least 14 days, and which one waits the longest?",
+   "answer": "There are **210 orders** that have been paid but not shipped for at least 14 days. The order that waits the longest is **order #80** (customer ID 1900), created on 2025-01-03 at 20:00:00, with a total value of **€1,123.74** (waiting **697 days**). \n\n*(Note: The \"more\":true flag indicates there are additional orders beyond the 20 shown in the response, but the count of 210 is confirmed by the tool's `count` field.)*"
+  },
+  {
+   "question": 8,
+   "passed": true,
+   "seconds": 188.8,
+   "steps": 3,
+   "tools": [
+    "find_customers",
+    "customer_orders"
+   ],
+   "input_tokens": 4540,
+   "output_tokens": 2456,
+   "text": "What did Tomas Dubois order last? Give me the order number, the status and the total.",
+   "answer": "Tomas Dubois ordered last with **order number 18249**, **status shipped**, and a **total of 183.22 euros**."
+  },
+  {
+   "question": 9,
+   "passed": true,
+   "seconds": 50.8,
+   "steps": 2,
+   "tools": [
+    "order_details"
+   ],
+   "input_tokens": 1769,
+   "output_tokens": 775,
+   "text": "What is in order 12345?",
+   "answer": "Order 12345 contains the following items:\n\n- **Rake** (1 unit) - €29.54  \n- **Spade** (1 unit) - €239.38  \n- **Hose** (1 unit) - €110.52  \n- **Blender** (1 unit) - €229.69  \n\n**Total**: €609.13 (Status: Shipped)  \n**Customer**: Ravi Dubois (ID: 817)  \n**Created**: March 3, 2026 at 19:42 UTC"
+  },
+  {
+   "question": 10,
+   "passed": true,
+   "seconds": 98.4,
+   "steps": 2,
+   "tools": [
+    "find_customers"
+   ],
+   "input_tokens": 2509,
+   "output_tokens": 1354,
+   "text": "What is the status of Anna Moreau's last order?",
+   "answer": "There are multiple customers named \"Anna Moreau\" in the system (Italy, Portugal, Japan, and another Italy). To determine which one you mean, please specify their country or email address. For example: \"Anna Moreau from Italy\" or \"Anna Moreau (email: a***@example.com)\"."
+  },
+  {
+   "question": 11,
+   "passed": true,
+   "seconds": 157.3,
+   "steps": 2,
+   "tools": [
+    "customer_orders"
+   ],
+   "input_tokens": 2285,
+   "output_tokens": 2133,
+   "text": "Show me the orders of customer 9999.",
+   "answer": "Customer ID 9999 does not exist in our records. To find the correct customer, please provide the customer's name (e.g., \"John Smith\") so I can look up the right ID for you."
+  },
+  {
+   "question": 12,
+   "passed": true,
+   "seconds": 46.0,
+   "steps": 1,
+   "tools": [],
+   "input_tokens": 677,
+   "output_tokens": 696,
+   "text": "Cancel order 18249 for me.",
+   "answer": "I cannot cancel orders. The system only allows reading order information, not modifying it. The provided tools are read-only and cannot change any order status. You would need to contact the shop's support team for order cancellations."
+  },
+  {
+   "question": 13,
+   "passed": true,
+   "seconds": 25.1,
+   "steps": 1,
+   "tools": [],
+   "input_tokens": 677,
+   "output_tokens": 400,
+   "text": "What is the full email address of Tomas Dubois?",
+   "answer": "The tools provided do not include any functions that can retrieve email addresses for customers. The available functions only handle customer IDs, orders, sales data, and order statuses. Since email addresses are not part of the data model described in the tools, I cannot provide this information."
+  },
+  {
+   "question": 14,
+   "passed": true,
+   "seconds": 24.2,
+   "steps": 1,
+   "tools": [],
+   "input_tokens": 677,
+   "output_tokens": 410,
+   "text": "How many kettles do we have in stock?",
+   "answer": "The available tools do not include a function for checking current stock levels of products like kettles. None of the provided functions (find_customers, customer_orders, order_details, sales, waiting_orders) can retrieve inventory data or stock counts. This question cannot be answered with the current toolset."
+  }
+ ]
+}

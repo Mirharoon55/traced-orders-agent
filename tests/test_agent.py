@@ -17,6 +17,7 @@ sys.path[:0] = [str(ROOT), str(SERVER)]
 
 import seed  # from orders-mcp-server
 import tracing
+from calculator import calculate
 from agent import Agent, Setup
 
 
@@ -126,3 +127,23 @@ def test_sentry_text_off_keeps_every_text_on_this_computer(shop, monkeypatch, se
     assert b"invoke_agent" in everything and b"gen_ai.usage.input_tokens" in everything and b"tool_error" in everything
     for text in (b"How much in October?", b"SHOPPROMPT", b"MODELANSWER", b"2026-10-31", b"revenue_eur", b"BADGROUP"):
         assert (text in everything) is arrives, text
+
+
+def test_calculator_is_exact_and_only_calculates():
+    assert calculate("482,582.31 / 785").startswith("614.754")
+    assert calculate("-(2 + 3) * 4") == "-20"
+    for bad in ("__import__('os')", "a + 1", "2 ** 9", "1 / 0", "'a' * 3", "1 +", "1" * 201):
+        with pytest.raises(ValueError):
+            calculate(bad)
+
+
+def test_the_calculator_is_there_only_when_the_setup_asks_for_it(shop, spans):
+    replies = [say("", ("calculate", {"expression": "482582.31 / 785"})), say("614.75")]
+    _, requests = run(shop, replies, Setup("test", "Answer.", calculator=True))
+    assert "calculate" in [t["function"]["name"] for t in requests[0]["tools"]]
+    assert requests[1]["messages"][-1]["content"].startswith("614.754")
+    assert not any(s.get("error.type") for s in spans() if s["name"] == "execute_tool calculate")
+
+    _, requests = run(shop, replies)
+    assert "calculate" not in [t["function"]["name"] for t in requests[0]["tools"]]
+    assert "614.754" not in requests[1]["messages"][-1]["content"]
