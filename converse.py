@@ -30,6 +30,7 @@ async def main() -> None:
         await agent.load_tools()
         conversation = f"{setup.name}-talk-{int(time.time())}"
         for turn in TURNS:
+            sentry_sdk.new_trace()  # one trace per turn; the conversation id keeps them together
             r = await agent.ask(turn, history=history, conversation=conversation)
             history = r.messages
             print(f"> {turn}\n  [{', '.join(r.tools) or 'no tool'}; {r.seconds:.0f} s; in {r.input_tokens}, out {r.output_tokens}]\n{r.answer}\n", flush=True)

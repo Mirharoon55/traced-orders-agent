@@ -48,6 +48,7 @@ async def main() -> None:
         for number, (question, must, must_not) in enumerate(asked, start=1):
             if only and number not in only:
                 continue
+            sentry_sdk.new_trace()  # without this, all questions end up in one trace
             with sentry_sdk.start_span(name=f"question {number}", attributes={"sentry.op": "eval.question", "eval.question": number}) as span:
                 r = await agent.ask(question, conversation=f"{setup.name}-q{number:02}-{int(time.time())}")
                 passed = check(r.answer, must, must_not)
