@@ -1,0 +1,97 @@
+"""The agent loop and its spans, with a scripted model and the real MCP server. No Ollama, nothing sent to Sentry."""
+
+import asyncio
+import json
+import sys
+from pathlib import Path
+
+import httpx
+import pytest
+import sentry_sdk
+from mcp import Client, StdioServerParameters
+
+ROOT = Path(__file__).resolve().parent.parent
+SERVER = ROOT.parent / "orders-mcp-server"
+sys.path[:0] = [str(ROOT), str(SERVER)]
+
+import seed  # from orders-mcp-server
+from agent import Agent, Setup
+
+
+@pytest.fixture(scope="module")
+def shop(tmp_path_factory):
+    path = tmp_path_factory.mktemp("shop") / "shop.db"
+    seed.create(path)
+    return path
+
+
+@pytest.fixture
+def spans(monkeypatch):
+    """Call it after a run: the attributes of every agent span, in the order they were opened."""
+    opened, real = [], sentry_sdk.start_span
+
+    def start_span(**kwargs):
+        opened.append((kwargs["name"], span := real(**kwargs)))
+        return span
+
+    sentry_sdk.init(dsn="https://key@localhost/1", traces_sample_rate=1.0, transport=lambda envelope: None)
+    monkeypatch.setattr(sentry_sdk, "start_span", start_span)
+    yield lambda: [{"name": name, **span.get_attributes()} for name, span in opened if "gen_ai.agent.name" in span.get_attributes()]
+    sentry_sdk.init()
+
+
+def say(text="", *calls):
+    message = {"role": "assistant", "content": text}
+    if calls:
+        message["tool_calls"] = [{"function": {"name": n, "arguments": a}} for n, a in calls]
+    return {"model": "scripted", "message": message, "done_reason": "stop",
+            "prompt_eval_count": 100, "eval_count": 10, "eval_duration": 500_000_000}
+
+
+def run(shop, replies, setup=Setup("test", "Answer.")):
+    requests = []
+
+    def model(request):
+        requests.append(json.loads(request.content))
+        return httpx.Response(200, json=replies[min(len(requests), len(replies)) - 1])
+
+    async def go():
+        server = StdioServerParameters(command=sys.executable, args=[str(SERVER / "server.py")], env={"SHOP_DB": str(shop)})
+        async with Client(server) as mcp:
+            agent = Agent(mcp, setup)
+            agent.http = httpx.AsyncClient(transport=httpx.MockTransport(model))
+            await agent.load_tools()
+            return await agent.ask("How much in October?", conversation="c1")
+
+    return asyncio.run(go()), requests
+
+
+OCTOBER = {"first_day": "2026-10-01", "last_day": "2026-10-31", "group_by": "month"}
+
+
+def test_tool_result_reaches_the_model(shop):
+    result, requests = run(shop, [say("", ("sales", OCTOBER)), say("Done.")])
+    assert result.answer == "Done." and result.tools == ["sales"] and result.steps == 2
+    assert result.input_tokens == 200 and result.output_tokens == 20
+    assert "revenue_eur" in requests[1]["messages"][-1]["content"]
+
+
+def test_spans_describe_every_step(shop, spans):
+    run(shop, [say("", ("sales", OCTOBER)), say("Done.")])
+    seen = spans()
+    assert [s["name"] for s in seen] == ["invoke_agent orders-agent", "chat qwen3:4b", "execute_tool sales", "chat qwen3:4b"]
+    assert {s["gen_ai.conversation.id"] for s in seen} == {"c1"}
+    assert seen[1]["gen_ai.usage.input_tokens"] == 100 and seen[1]["gen_ai.response.tokens_per_second"] == 20.0
+    assert json.loads(seen[2]["gen_ai.tool.call.arguments"]) == OCTOBER
+
+
+def test_a_bad_tool_call_is_an_error_span_and_the_agent_goes_on(shop, spans):
+    result, _ = run(shop, [say("", ("sales", {"group_by": "week"})), say("", ("no_such_tool", {})), say("Sorry.")])
+    assert result.answer == "Sorry."
+    assert [s.get("error.type") is not None for s in spans() if s["name"].startswith("execute_tool")] == [True, True]
+
+
+def test_it_stops_after_max_steps(shop, spans):
+    result, requests = run(shop, [say("", ("sales", OCTOBER))], Setup("test", "Answer.", max_steps=3))
+    assert result.answer == "" and len(requests) == 3
+    assert spans()[0]["error.type"] == "no_answer"
