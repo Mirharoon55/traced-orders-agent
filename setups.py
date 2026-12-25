@@ -1,4 +1,4 @@
-"""The setups that were measured, oldest first. Each one changes one thing compared with the one before."""
+"""The setups, oldest first. Each one changes one thing compared with the one it is made from."""
 
 from dataclasses import replace
 
@@ -10,10 +10,11 @@ FIRST = Setup(
 )
 
 # The traces show that nearly all the time goes to the model. By default Ollama put only a part of it on the 4 GB graphics card.
+# Twice as fast, but the laptop got too hot after about 90 seconds and hibernated, twice. Never finished, and not used below.
 ON_CARD = replace(FIRST, name="2-on-the-card", options={"num_gpu": 99})
 
 # Correct answers came with a wrong warning, because the model read "more": true as "there are better rows".
-CLEAR_MORE = replace(ON_CARD, name="3-clear-more", prompt=FIRST.prompt + (
+CLEAR_MORE = replace(FIRST, name="3-clear-more", prompt=FIRST.prompt + (
     ' In a tool result, "more": true only means that the list was cut at its limit. The rows you got are right and in the right'
     " order, so do not mention it when they answer the question."))
 
