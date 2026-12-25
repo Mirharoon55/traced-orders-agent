@@ -40,9 +40,20 @@ Put the DSN of your Sentry project in `SENTRY_DSN`. Without it the agent works a
 | `python evaluate.py 1-first` | asks the 14 test questions and checks each answer with SQL |
 | `python evaluate.py 1-first 3 7` | only questions 3 and 7 |
 | `python converse.py 1-first` | one conversation of three questions |
+| `python summary.py` | the saved results as tables, without asking the model |
+| `python regrade.py` | checks the saved answers again after a change to the check |
 | `python -m pytest` | the tests |
 
 The setups are in [`setups.py`](setups.py): prompt, model, thinking on or off, and the options for Ollama.
+
+| Setup | What the traces of the one before it showed | Change |
+|---|---|---|
+| `1-first` | | a one-line prompt |
+| `2-on-the-card` | nearly all the time is the model | the whole model on the 4 GB graphics card. The laptop got too hot and hibernated, so this one was never finished |
+| `3-clear-more` | right answers came with a wrong warning about missing rows | the prompt explains the `more` field |
+| `4-calculator` | right numbers from the tool, wrong division by the model | a `calculate` tool |
+| `5-no-thinking` | most output tokens are thinking | thinking switched off |
+| `6-limit` | one model call ran into the 10-minute timeout | setup 4 with at most 3,000 output tokens a call, and one retry |
 
 ## Before you use this with real customers
 
