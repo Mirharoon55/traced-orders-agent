@@ -53,7 +53,8 @@ def run(shop, replies, setup=Setup("test", "Answer.")):
 
     def model(request):
         requests.append(json.loads(request.content))
-        return httpx.Response(200, json=replies[min(len(requests), len(replies)) - 1])
+        reply = replies[min(len(requests), len(replies)) - 1]
+        return httpx.Response(200, json=reply) if reply else httpx.Response(500)
 
     async def go():
         server = StdioServerParameters(command=sys.executable, args=[str(SERVER / "server.py")], env={"SHOP_DB": str(shop)})
@@ -95,3 +96,9 @@ def test_it_stops_after_max_steps(shop, spans):
     result, requests = run(shop, [say("", ("sales", OCTOBER))], Setup("test", "Answer.", max_steps=3))
     assert result.answer == "" and len(requests) == 3
     assert spans()[0]["error.type"] == "no_answer"
+
+
+def test_a_failed_model_call_ends_the_question_not_the_program(shop, spans):
+    result, _ = run(shop, [say("", ("sales", OCTOBER)), None])
+    assert result.answer == "" and result.steps == 1
+    assert "HTTPStatusError" in spans()[0]["sentry.status.message"]

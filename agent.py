@@ -52,10 +52,14 @@ class Agent:
         system = self.setup.prompt + "\n" + (self.mcp.instructions or "")
         messages = (history or [{"role": "system", "content": system}]) + [{"role": "user", "content": question}]
         result = Result("", [], messages=messages)
-        started = time.perf_counter()
+        problem, started = "", time.perf_counter()
         with tracing.agent(conversation, self.setup.model) as span:
             for _ in range(self.setup.max_steps):
-                reply = await self._chat(conversation, messages, result)
+                try:
+                    reply = await self._chat(conversation, messages, result)
+                except httpx.HTTPError as error:  # Sentry marks the chat span itself as failed
+                    problem = f", the last one failed: {type(error).__name__}"
+                    break
                 messages.append(reply)
                 if not reply.get("tool_calls"):
                     result.answer = reply.get("content", "").strip()
@@ -63,7 +67,7 @@ class Agent:
                 for call in reply["tool_calls"]:
                     messages.append(await self._call(conversation, call, result))
             if not result.answer:
-                tracing.failed(span, "no_answer", f"No answer after {result.steps} model calls")
+                tracing.failed(span, "no_answer", f"No answer after {result.steps} model calls{problem}")
         result.seconds = time.perf_counter() - started
         return result
 
